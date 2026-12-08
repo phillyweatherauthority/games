@@ -1244,14 +1244,12 @@ function dLtg(){
   wx.restore();
 }
 // Window panes of the flight deck (side window, main windscreen x2, side window)
+// One wide windscreen, split by a thin center post; top edge sweeps down toward the sides
 function panes(){
-  const W=GW,H=GH,c=W/2,post=Math.max(7,W*0.014),pil=Math.max(8,W*0.02);
-  const pL=W*0.19,pR=W-pL;
+  const W=GW,H=GH,c=W/2,post=Math.max(4,W*0.007);
   return [
-    [[W*0.012,H*0.24],[pL-pil*1.2,H*0.12],[pL-pil*0.6,H*0.80],[W*0.012,H*0.86]],
-    [[pL+pil*0.2,H*0.10],[c-post/2,H*0.06],[c-post/2,H*0.80],[pL+pil*0.8,H*0.80]],
-    [[c+post/2,H*0.06],[pR-pil*0.2,H*0.10],[pR-pil*0.8,H*0.80],[c+post/2,H*0.80]],
-    [[pR+pil*1.2,H*0.12],[W*0.988,H*0.24],[W*0.988,H*0.86],[pR+pil*0.6,H*0.80]],
+    [[W*0.03,H*0.20],[c-post/2,H*0.06],[c-post/2,H*0.88],[W*0.005,H*0.88]],
+    [[c+post/2,H*0.06],[W*0.97,H*0.20],[W*0.995,H*0.88],[c+post/2,H*0.88]],
   ];
 }
 function polyPath(ctx,pts,r){
@@ -1289,7 +1287,7 @@ function dCockpit(){
   if(gTurb>0.20){
     const t2=Date.now()*0.002*(1+gTurb*1.65);
     const wa=Math.sin(t2)*0.62;
-    [[GW*0.345,-0.30],[GW*0.655,0.30]].forEach(([wsx,off])=>{
+    [[GW*0.27,-0.30],[GW*0.73,0.30]].forEach(([wsx,off])=>{
       wx.save();wx.translate(wsx,dashY+GH*0.02);wx.rotate(wa+off);
       wx.strokeStyle='rgba(10,12,16,0.9)';wx.lineWidth=2.2;wx.lineCap='round';
       wx.beginPath();wx.moveTo(0,0);wx.lineTo(0,-GH*0.66);wx.stroke();
@@ -1316,7 +1314,7 @@ function dCockpit(){
   wx.fillStyle='rgba(255,255,255,0.07)';
   for(let x=GW*0.04;x<GW;x+=Math.max(18,GW*0.035)){wx.beginPath();wx.arc(x,GH*0.025,1,0,Math.PI*2);wx.fill();}
   // Standby compass on the center post
-  const cx=GW/2,cy=GH*0.10,cr=Math.max(7,GH*0.055);
+  const cx=GW/2,cy=GH*0.09,cr=Math.max(6,GH*0.045);
   wx.fillStyle='#0a0c0f';wx.beginPath();wx.arc(cx,cy,cr+2,0,Math.PI*2);wx.fill();
   wx.fillStyle='#1a1408';wx.beginPath();wx.arc(cx,cy,cr,0,Math.PI*2);wx.fill();
   wx.strokeStyle='rgba(255,140,40,0.55)';wx.lineWidth=1;wx.beginPath();wx.moveTo(cx,cy-cr*0.7);wx.lineTo(cx,cy+cr*0.7);wx.stroke();
