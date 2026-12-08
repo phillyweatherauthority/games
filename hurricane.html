@@ -235,7 +235,10 @@ body{font-family:'Barlow Condensed',sans-serif;color:#c8d0d8;user-select:none;-w
 /* Instrument panel — the main event */
 #inst{
   flex:1;
-  background:linear-gradient(180deg,#0b0d10 0%,#080a0c 100%);
+  background:
+    repeating-linear-gradient(90deg,rgba(255,255,255,0.012) 0 1px,transparent 1px 3px),
+    linear-gradient(180deg,#14181d 0%,#0d1014 60%,#090b0e 100%);
+  box-shadow:inset 0 10px 14px -8px rgba(0,0,0,0.9);
   border-top:1px solid rgba(255,140,40,0.2);
   padding:7px 8px 5px;
   overflow:hidden;
@@ -276,6 +279,15 @@ body{font-family:'Barlow Condensed',sans-serif;color:#c8d0d8;user-select:none;-w
 @keyframes gsp{
   from{box-shadow:0 0 4px rgba(255,90,0,0.1);}
   to{box-shadow:0 0 16px rgba(255,90,0,0.55),inset 0 0 12px rgba(255,90,0,0.08);}
+}
+/* Panel screws in each gauge corner */
+.gauge::after,#center-panel::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(circle at 5px 5px,#3a4048 1.4px,#0a0c0f 1.9px,transparent 2.3px),
+    radial-gradient(circle at calc(100% - 5px) 5px,#3a4048 1.4px,#0a0c0f 1.9px,transparent 2.3px),
+    radial-gradient(circle at 5px calc(100% - 5px),#3a4048 1.4px,#0a0c0f 1.9px,transparent 2.3px),
+    radial-gradient(circle at calc(100% - 5px) calc(100% - 5px),#3a4048 1.4px,#0a0c0f 1.9px,transparent 2.3px);
 }
 @keyframes gsv{0%{box-shadow:0 0 18px rgba(61,232,160,0.8);}100%{box-shadow:none;}}
 
@@ -323,10 +335,11 @@ body{font-family:'Barlow Condensed',sans-serif;color:#c8d0d8;user-select:none;-w
 }
 .cinst-canvas{
   display:block;border-radius:50%;
-  border:1px solid rgba(255,140,40,0.18);
+  border:3px solid #2a2f36;
+  box-shadow:0 0 0 1px #000,inset 0 0 8px rgba(0,0,0,0.9),0 2px 4px rgba(0,0,0,0.7);
   background:#050709;
-  width:min(80px,18vw);
-  height:min(80px,18vw);
+  width:min(80px,16vw);
+  height:min(80px,16vw);
 }
 
 /* Center panel */
@@ -874,6 +887,7 @@ let phIdx,phTimer,phProg;
 let gTurb,gShk;
 let gRain,gClds;
 let gFr,gLast,curIV,gPhs,gG;
+let cautionT=0,gDrops=[];
 
 function mkPhases(iv){
   return BPH.map(b=>({
@@ -931,7 +945,7 @@ function startG(){
   gPhs=mkPhases(curIV);
   gG={};
   GK.forEach(k=>{gG[k]={v:0,sp:false,rl:false,st:0,cd:0,svT:0};});
-  gRain=mkRain();gClds=mkClouds();
+  gRain=mkRain();gClds=mkClouds();gDrops=[];cautionT=0;
   enterPh(0);
   gSt='playing';gLast=null;
   cancelAnimationFrame(gFr);
@@ -1050,6 +1064,26 @@ function gUpd(dt){
     if(d.x<0)d.x=1;if(d.x>1)d.x=0;
   }
   for(const l of gClds){for(const c of l){c.x-=c.spd*(0.36+gTurb*0.85)*dt;if(c.x+c.w<0)c.x=1+c.w;}}
+  updDrops(dt);
+  if(cautionT>0)cautionT-=dt;
+}
+
+// Raindrops on the windscreen: airflow pushes them up and outward
+function updDrops(dt){
+  const eye=BPH[phIdx].id==='eye';
+  const rate=eye?2:(6+gTurb*70)*(curIV.rainA/0.16);
+  let n=rate*dt;
+  while(n>0&&gDrops.length<140){
+    if(Math.random()<n){gDrops.push({x:0.04+Math.random()*0.92,y:0.12+Math.random()*0.62,r:0.6+Math.random()*1.6,life:0});}
+    n-=1;
+  }
+  const v=eye?0.02:0.05+gTurb*0.45;
+  for(const d of gDrops){
+    d.life+=dt;
+    const out=(d.x-0.5);
+    d.x+=out*v*0.6*dt;d.y-=v*(0.5+d.r*0.25)*dt;
+  }
+  gDrops=gDrops.filter(d=>d.y>0.05&&d.x>0.01&&d.x<0.99&&d.life<6);
 }
 
 function doSpk(){
@@ -1080,6 +1114,7 @@ function tapG(k){
   else if(!g.rl&&g.v<0.3){gSc+=Math.round(7*curIV.sMult);gData++;g.svT=0.5;const el=document.getElementById(GIDS[k]);el.classList.add('saved');setTimeout(()=>el.classList.remove('saved'),500);}
 }
 function hullHit(k){
+  cautionT=1.2;
   gStr++;gHull=Math.max(0,gHull-1);
   const ov=document.getElementById('alert-ov');
   ov.style.background='#aa1200';ov.style.opacity='0.28';
@@ -1116,7 +1151,13 @@ function gDraw(){
   const sx=gShk>0?(Math.random()-0.5)*gShk:0;
   const sy=gShk>0?(Math.random()-0.5)*gShk:0;
   wx.save();wx.translate(sx,sy);
-  dSky();dClouds();dRain();dHorizon();dLtg();dFrame();
+  // Outside world banks and pitches with the attitude indicator
+  wx.save();
+  wx.translate(GW/2,GH*0.45);wx.rotate(attBank*Math.PI/180);wx.translate(0,attPitch*0.9);
+  wx.scale(1.2,1.2);wx.translate(-GW/2,-GH*0.45);
+  dSky();dClouds();dRain();dHorizon();dLtg();
+  wx.restore();
+  dCockpit();
   wx.restore();
 }
 
@@ -1132,11 +1173,11 @@ function dSky(){
   const g=wx.createLinearGradient(0,0,0,GH);
   g.addColorStop(0,`rgb(${top[0]},${top[1]},${top[2]})`);
   g.addColorStop(1,`rgb(${bot[0]},${bot[1]},${bot[2]})`);
-  wx.fillStyle=g;wx.fillRect(-20,-20,GW+40,GH+40);
+  wx.fillStyle=g;wx.fillRect(-GW,-GH*2,GW*3,GH*5);
   if(bp.id==='eye'){
     const eg=wx.createRadialGradient(GW/2,-GH*0.1,0,GW/2,-GH*0.1,GH*0.9);
     eg.addColorStop(0,'rgba(60,115,195,0.28)');eg.addColorStop(0.5,'rgba(28,65,135,0.08)');eg.addColorStop(1,'rgba(0,0,0,0)');
-    wx.fillStyle=eg;wx.fillRect(-20,-20,GW+40,GH+40);
+    wx.fillStyle=eg;wx.fillRect(-GW,-GH*2,GW*3,GH*5);
   }
   if(IVS.indexOf(iv)>=4&&bp.id!=='eye'){
     const tg=wx.createRadialGradient(GW*0.5,GH*0.3,0,GW*0.5,GH*0.3,GW*0.65);
@@ -1149,13 +1190,13 @@ function dHorizon(){
   const og=wx.createLinearGradient(0,hy,0,GH);
   if(bp.id==='eye'){og.addColorStop(0,'rgba(8,24,55,0)');og.addColorStop(1,'rgba(4,12,32,0.97)');}
   else{og.addColorStop(0,'rgba(2,6,14,0)');og.addColorStop(1,'rgba(2,4,10,0.97)');}
-  wx.fillStyle=og;wx.fillRect(0,hy,GW,GH-hy);
+  wx.fillStyle=og;wx.fillRect(-GW,hy,GW*3,GH*3);
   if(bp.id!=='eye'){
     wx.save();
     for(let i=0;i<4;i++){
       const wy=hy+15+i*18;
       wx.strokeStyle=`rgba(18,48,105,${0.042-i*0.007})`;wx.lineWidth=1;wx.beginPath();
-      for(let x=0;x<GW;x+=3){const y=wy+Math.sin((x*0.02)+Date.now()*0.0005*(i+1))*3;x===0?wx.moveTo(x,y):wx.lineTo(x,y);}
+      for(let x=-GW*0.2;x<GW*1.2;x+=3){const y=wy+Math.sin((x*0.02)+Date.now()*0.0005*(i+1))*3;x===0?wx.moveTo(x,y):wx.lineTo(x,y);}
       wx.stroke();
     }
     wx.restore();
@@ -1202,33 +1243,113 @@ function dLtg(){
   }
   wx.restore();
 }
-function dFrame(){
-  // Vignette
-  const v=wx.createRadialGradient(GW/2,GH/2,GW*0.18,GW/2,GH/2,GW*0.78);
-  v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,0.72)');
-  wx.fillStyle=v;wx.fillRect(-20,-20,GW+40,GH+40);
-  // Dark border frame
-  wx.strokeStyle='rgba(12,16,22,0.98)';wx.lineWidth=34;wx.strokeRect(0,0,GW,GH);
-  // Orange corner brackets
-  wx.strokeStyle='rgba(255,140,40,0.2)';wx.lineWidth=1.5;
-  const ac=18;
-  [[0,0],[GW,0],[0,GH],[GW,GH]].forEach(([cx,cy])=>{
-    const sx=cx===0?1:-1,sy=cy===0?1:-1;
-    wx.beginPath();
-    wx.moveTo(cx+sx*5,cy+sy*5);wx.lineTo(cx+sx*(5+ac),cy+sy*5);
-    wx.moveTo(cx+sx*5,cy+sy*5);wx.lineTo(cx+sx*5,cy+sy*(5+ac));
-    wx.stroke();
+// Window panes of the flight deck (side window, main windscreen x2, side window)
+function panes(){
+  const W=GW,H=GH,c=W/2,post=Math.max(7,W*0.014),pil=Math.max(8,W*0.02);
+  const pL=W*0.19,pR=W-pL;
+  return [
+    [[W*0.012,H*0.24],[pL-pil*1.2,H*0.12],[pL-pil*0.6,H*0.80],[W*0.012,H*0.86]],
+    [[pL+pil*0.2,H*0.10],[c-post/2,H*0.06],[c-post/2,H*0.80],[pL+pil*0.8,H*0.80]],
+    [[c+post/2,H*0.06],[pR-pil*0.2,H*0.10],[pR-pil*0.8,H*0.80],[c+post/2,H*0.80]],
+    [[pR+pil*1.2,H*0.12],[W*0.988,H*0.24],[W*0.988,H*0.86],[pR+pil*0.6,H*0.80]],
+  ];
+}
+function polyPath(ctx,pts,r){
+  const n=pts.length;
+  const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const m0=mid(pts[n-1],pts[0]);
+  ctx.moveTo(m0[0],m0[1]);
+  for(let i=0;i<n;i++){const a=pts[i],b=pts[(i+1)%n];const m=mid(a,b);ctx.arcTo(a[0],a[1],m[0],m[1],r);}
+  ctx.closePath();
+}
+function dCockpit(){
+  const P=panes(),r=Math.max(6,GH*0.06),dashY=GH*0.80;
+  // Glass: everything here is clipped to the panes
+  wx.save();
+  wx.beginPath();P.forEach(p=>polyPath(wx,p,r));wx.clip();
+  const v=wx.createRadialGradient(GW/2,GH*0.45,GW*0.2,GW/2,GH*0.45,GW*0.75);
+  v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,0.55)');
+  wx.fillStyle=v;wx.fillRect(0,0,GW,GH);
+  // Faint reflection streaks on the glass
+  wx.fillStyle='rgba(190,215,255,0.035)';
+  [[0.08,0.07],[0.56,0.05]].forEach(([x,w])=>{
+    wx.beginPath();wx.moveTo(GW*x,GH);wx.lineTo(GW*(x+w),GH);wx.lineTo(GW*(x+w+0.12),0);wx.lineTo(GW*(x+0.12),0);wx.closePath();wx.fill();
   });
-  // Wipers
+  // Raindrops beading on the windscreen
+  for(const d of gDrops){
+    const x=d.x*GW,y=d.y*GH,rr=d.r*Math.max(1,GH/170);
+    const tail=(BPH[phIdx].id==='eye'?0:4+gTurb*14)*rr*0.5;
+    const dx=(d.x-0.5)*0.5,len=Math.hypot(dx,1);
+    wx.strokeStyle='rgba(170,195,230,0.10)';wx.lineWidth=rr*0.9;wx.lineCap='round';
+    wx.beginPath();wx.moveTo(x,y);wx.lineTo(x-dx/len*tail,y+tail/len);wx.stroke();
+    wx.fillStyle='rgba(150,180,220,0.20)';wx.beginPath();wx.arc(x,y,rr,0,Math.PI*2);wx.fill();
+    wx.fillStyle='rgba(235,245,255,0.45)';wx.beginPath();wx.arc(x-rr*0.35,y-rr*0.35,rr*0.32,0,Math.PI*2);wx.fill();
+  }
+  // Wipers sweep the two main panes when the rain is heavy
   if(gTurb>0.20){
     const t2=Date.now()*0.002*(1+gTurb*1.65);
-    const wa=Math.sin(t2)*0.54;
-    wx.strokeStyle=`rgba(20,28,40,${0.36+gTurb*0.44})`;wx.lineWidth=3.5;
-    [[GW*0.35,-0.38],[GW*0.65,0.38]].forEach(([wsx,off])=>{
-      wx.save();wx.translate(wsx,GH*1.02);wx.rotate(wa+off);
-      wx.beginPath();wx.moveTo(0,0);wx.lineTo(0,-GH*0.38);wx.stroke();wx.restore();
+    const wa=Math.sin(t2)*0.62;
+    [[GW*0.345,-0.30],[GW*0.655,0.30]].forEach(([wsx,off])=>{
+      wx.save();wx.translate(wsx,dashY+GH*0.02);wx.rotate(wa+off);
+      wx.strokeStyle='rgba(10,12,16,0.9)';wx.lineWidth=2.2;wx.lineCap='round';
+      wx.beginPath();wx.moveTo(0,0);wx.lineTo(0,-GH*0.66);wx.stroke();
+      wx.strokeStyle='rgba(4,5,7,0.95)';wx.lineWidth=4;
+      wx.beginPath();wx.moveTo(0,-GH*0.22);wx.lineTo(0,-GH*0.66);wx.stroke();
+      wx.restore();
     });
   }
+  wx.restore();
+
+  // Cockpit structure: frame around the panes
+  wx.save();
+  wx.beginPath();wx.rect(-30,-30,GW+60,GH+60);P.forEach(p=>polyPath(wx,p,r));
+  const fg=wx.createLinearGradient(0,0,0,GH);
+  fg.addColorStop(0,'#2c333d');fg.addColorStop(0.45,'#20262e');fg.addColorStop(1,'#12161b');
+  wx.fillStyle=fg;wx.fill('evenodd');
+  // Rubber window seals and a soft edge highlight
+  P.forEach(p=>{
+    wx.beginPath();polyPath(wx,p,r);
+    wx.strokeStyle='#040506';wx.lineWidth=3;wx.stroke();
+    wx.strokeStyle='rgba(255,255,255,0.09)';wx.lineWidth=1;wx.stroke();
+  });
+  // Rivets along the top frame
+  wx.fillStyle='rgba(255,255,255,0.07)';
+  for(let x=GW*0.04;x<GW;x+=Math.max(18,GW*0.035)){wx.beginPath();wx.arc(x,GH*0.025,1,0,Math.PI*2);wx.fill();}
+  // Standby compass on the center post
+  const cx=GW/2,cy=GH*0.10,cr=Math.max(7,GH*0.055);
+  wx.fillStyle='#0a0c0f';wx.beginPath();wx.arc(cx,cy,cr+2,0,Math.PI*2);wx.fill();
+  wx.fillStyle='#1a1408';wx.beginPath();wx.arc(cx,cy,cr,0,Math.PI*2);wx.fill();
+  wx.strokeStyle='rgba(255,140,40,0.55)';wx.lineWidth=1;wx.beginPath();wx.moveTo(cx,cy-cr*0.7);wx.lineTo(cx,cy+cr*0.7);wx.stroke();
+
+  // Glare shield across the bottom
+  wx.beginPath();
+  wx.moveTo(-30,GH+30);wx.lineTo(-30,GH*0.84);
+  wx.quadraticCurveTo(GW/2,GH*0.72,GW+30,GH*0.84);
+  wx.lineTo(GW+30,GH+30);wx.closePath();
+  const gs=wx.createLinearGradient(0,GH*0.75,0,GH);
+  gs.addColorStop(0,'#15191f');gs.addColorStop(0.25,'#0b0d10');gs.addColorStop(1,'#060709');
+  wx.fillStyle=gs;wx.fill();
+  wx.strokeStyle='rgba(255,255,255,0.07)';wx.lineWidth=1;
+  wx.beginPath();wx.moveTo(-30,GH*0.84);wx.quadraticCurveTo(GW/2,GH*0.72,GW+30,GH*0.84);wx.stroke();
+
+  // Master caution lights: amber while a gauge is spiking, red flash on a hull strike
+  const spk=gG&&GK.some(k=>gG[k].sp);
+  const red=cautionT>0&&Math.floor(cautionT*6)%2===0;
+  const lh=Math.max(9,GH*0.065),ly=GH*0.86;
+  wx.font=`bold ${Math.max(6,lh*0.62)}px Share Tech Mono,monospace`;
+  const lw=Math.max(wx.measureText('WARNING').width+10,GW*0.07);
+  [GW*0.38,GW*0.62].forEach(x=>{
+    const on=red||spk;
+    const col=red?'232,48,48':'240,150,30';
+    wx.fillStyle=on?`rgba(${col},0.9)`:'#1a1610';
+    if(on){wx.shadowColor=`rgba(${col},0.8)`;wx.shadowBlur=10;}
+    wx.fillRect(x-lw/2,ly,lw,lh);wx.shadowBlur=0;
+    wx.strokeStyle='#000';wx.lineWidth=1;wx.strokeRect(x-lw/2,ly,lw,lh);
+    wx.fillStyle=on?'#1a0a00':'rgba(255,170,80,0.25)';
+    wx.font=`bold ${Math.max(6,lh*0.62)}px Share Tech Mono,monospace`;wx.textAlign='center';wx.textBaseline='middle';
+    wx.fillText(red?'WARNING':'CAUTION',x,ly+lh/2+0.5);
+  });
+  wx.restore();
 }
 
 // ══════════════════════════
