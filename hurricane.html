@@ -649,18 +649,18 @@ body{font-family:'Barlow Condensed',sans-serif;color:#c8d0d8;user-select:none;-w
 // DATA
 // ══════════════════════════
 const IVS = [
-  {id:'TS',name:'Tropical Storm',desc:'Organized Thunderstorms',wind:'39–73 kt',
+  {id:'TS',name:'Tropical Storm',desc:'Organized Thunderstorms',wind:'34–63 kt',
    col:'#7eb8ff',skyT:[12,18,40],skyB:[6,10,23],rainA:0.07,rainN:90,rainL:0.011,ltgF:0.001,cloudD:0.34,turbM:0.46,spkM:0.50,winM:1.9,maxS:1,ewC:false,pStart:1008,eyePress:997,wStart:54,sMult:1.0},
-  {id:'C1',name:'Category 1',desc:'Very Strong Winds',wind:'74–95 kt',
+  {id:'C1',name:'Category 1',desc:'Very Strong Winds',wind:'64–82 kt',
    col:'#4dffb4',skyT:[10,15,30],skyB:[5,8,17],rainA:0.10,rainN:130,rainL:0.015,ltgF:0.002,cloudD:0.50,turbM:0.60,spkM:0.66,winM:1.52,maxS:1,ewC:false,pStart:1000,eyePress:986,wStart:74,sMult:1.3},
-  {id:'C2',name:'Category 2',desc:'Damaging Winds',wind:'96–110 kt',
+  {id:'C2',name:'Category 2',desc:'Damaging Winds',wind:'83–95 kt',
    col:'#ffd44d',skyT:[9,13,24],skyB:[4,6,12],rainA:0.13,rainN:160,rainL:0.018,ltgF:0.004,cloudD:0.64,turbM:0.74,spkM:0.82,winM:1.22,maxS:2,ewC:false,pStart:990,eyePress:972,wStart:92,sMult:1.7},
-  {id:'C3',name:'Category 3',desc:'Devastating Damage',wind:'111–129 kt',
-   col:'#ffaa22',skyT:[8,10,18],skyB:[3,5,9],rainA:0.16,rainN:185,rainL:0.022,ltgF:0.008,cloudD:0.78,turbM:0.86,spkM:1.0,winM:1.0,maxS:2,ewC:true,pStart:978,eyePress:952,wStart:112,sMult:2.2},
-  {id:'C4',name:'Category 4',desc:'Catastrophic Damage',wind:'130–156 kt',
-   col:'#ff6622',skyT:[7,8,13],skyB:[3,4,7],rainA:0.20,rainN:210,rainL:0.026,ltgF:0.014,cloudD:0.88,turbM:0.94,spkM:1.22,winM:0.72,maxS:3,ewC:true,pStart:962,eyePress:928,wStart:138,sMult:3.0},
-  {id:'C5',name:'Category 5',desc:'Catastrophic Damage',wind:'157+ kt',
-   col:'#ff2222',skyT:[6,7,10],skyB:[2,3,5],rainA:0.25,rainN:240,rainL:0.033,ltgF:0.024,cloudD:1.0,turbM:1.0,spkM:1.42,winM:0.50,maxS:4,ewC:true,pStart:938,eyePress:892,wStart:162,sMult:4.0},
+  {id:'C3',name:'Category 3',desc:'Devastating Damage',wind:'96–112 kt',
+   col:'#ffaa22',skyT:[8,10,18],skyB:[3,5,9],rainA:0.16,rainN:185,rainL:0.022,ltgF:0.008,cloudD:0.78,turbM:0.86,spkM:1.0,winM:1.0,maxS:2,ewC:true,pStart:978,eyePress:952,wStart:104,sMult:2.2},
+  {id:'C4',name:'Category 4',desc:'Catastrophic Damage',wind:'113–136 kt',
+   col:'#ff6622',skyT:[7,8,13],skyB:[3,4,7],rainA:0.20,rainN:210,rainL:0.026,ltgF:0.014,cloudD:0.88,turbM:0.94,spkM:1.22,winM:0.72,maxS:3,ewC:true,pStart:962,eyePress:928,wStart:124,sMult:3.0},
+  {id:'C5',name:'Category 5',desc:'Catastrophic Damage',wind:'137+ kt',
+   col:'#ff2222',skyT:[6,7,10],skyB:[2,3,5],rainA:0.25,rainN:240,rainL:0.033,ltgF:0.024,cloudD:1.0,turbM:1.0,spkM:1.42,winM:0.50,maxS:4,ewC:true,pStart:938,eyePress:892,wStart:150,sMult:4.0},
 ];
 
 const BPH = [
@@ -880,7 +880,7 @@ function mkPhases(iv){
     id:b.id,lbl:b.lbl,
     dur:b.dur+(5-IVS.indexOf(iv))*1.1,
     turb:b.tF*iv.turbM,
-    wind:iv.wStart*(0.38+b.wF*0.62),
+    wind:b.id==='eye'?10:iv.wStart*(0.38+b.wF*0.62),
     press:iv.pStart-b.pF*(iv.pStart-(iv.eyePress||886)),
     spawn:b.sp*iv.spkM,
   }));
